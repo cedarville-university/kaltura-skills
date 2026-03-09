@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kaltura Tools"
+  short_description: "Use Kaltura official Python SDK workflows"
+  default_prompt: "Use $kaltura-tools to authenticate and work with Kaltura media entries through the official Python SDK."
