@@ -54,6 +54,8 @@ python3 scripts/import_youtube_external_media.py \
   --category-id 403843412
 ```
 
+For YouTube imports, prefer the API-doc creation shape: set `externalSourceType=YOUTUBE` and `referenceId=<youtube_id>`. Do not use the watch URL as `dataUrl` for this workflow.
+
 Generate Canvas-ready embed HTML from env defaults and runtime IDs:
 
 ```bash

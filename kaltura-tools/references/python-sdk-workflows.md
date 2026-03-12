@@ -61,24 +61,24 @@ Use this for direct media files, not YouTube watch pages.
 ## Create External Media Entry From YouTube
 
 ```python
-from KalturaClient.Plugins.Core import KalturaMediaType, KalturaSourceType
+from KalturaClient.Plugins.Core import KalturaMediaType
 from KalturaClient.Plugins.ExternalMedia import (
     KalturaExternalMediaEntry,
     KalturaExternalMediaSourceType,
 )
 
-entry = KalturaExternalMediaEntry(
-    name="YouTube-backed entry",
-    description="Created from a YouTube source URL",
-    mediaType=KalturaMediaType.VIDEO,
-    sourceType=KalturaSourceType.URL,
-    externalSourceType=KalturaExternalMediaSourceType.YOUTUBE,
-    dataUrl="https://www.youtube.com/watch?v=VIDEO_ID",
-)
+entry = KalturaExternalMediaEntry()
+entry.mediaType = KalturaMediaType.VIDEO
+entry.externalSourceType = KalturaExternalMediaSourceType.YOUTUBE
+entry.referenceId = "VIDEO_ID"
+entry.name = "YouTube-backed entry"
+entry.description = "Created from a YouTube source URL"
 
 created = client.externalMedia.externalMedia.add(entry)
 print(created.id)
 ```
+
+Use the YouTube ID for `referenceId`. Do not send the watch URL via `dataUrl` for this flow.
 
 ## Attach Entry To Category
 

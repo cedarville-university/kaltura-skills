@@ -13,25 +13,26 @@ Do not use `media.addFromUrl(...)` for YouTube pages. That path is for direct me
 
 ## Core API Shape
 
-Use the `ExternalMedia` plugin:
+Use the `ExternalMedia` plugin with the YouTube video ID as `referenceId`:
 
 ```python
-from KalturaClient.Plugins.Core import KalturaMediaType, KalturaSourceType
+from KalturaClient.Plugins.Core import KalturaMediaType
 from KalturaClient.Plugins.ExternalMedia import (
     KalturaExternalMediaEntry,
     KalturaExternalMediaSourceType,
 )
 
-entry = KalturaExternalMediaEntry(
-    name="Video title",
-    mediaType=KalturaMediaType.VIDEO,
-    sourceType=KalturaSourceType.URL,
-    externalSourceType=KalturaExternalMediaSourceType.YOUTUBE,
-    dataUrl="https://www.youtube.com/watch?v=VIDEO_ID",
-)
+entry = KalturaExternalMediaEntry()
+entry.mediaType = KalturaMediaType.VIDEO
+entry.externalSourceType = KalturaExternalMediaSourceType.YOUTUBE
+entry.referenceId = "VIDEO_ID"
+entry.name = "Video title"
+entry.description = "Created from a YouTube source URL"
 
 created = client.externalMedia.externalMedia.add(entry)
 ```
+
+Do not set `sourceType=URL` and `dataUrl=<watch url>` for this path. In the validated tenant workflow for this skill, the API-doc pattern above produced playable YouTube external media entries while the URL-based variant did not.
 
 ## Single-Entry Workflow
 
@@ -68,7 +69,7 @@ Steps:
 
 1. Normalize each row to a single `video_title` and `youtube_url`.
 2. Derive `youtube_id` from the URL if the row does not provide it.
-3. Create a deterministic `reference_id`, for example `youtube-<youtube_id>` or a project-specific prefix.
+3. Use the YouTube video ID as `reference_id`.
 4. Check current category contents first to avoid duplicate creates on reruns.
 5. Create entries one at a time and record:
    - source title
@@ -127,5 +128,6 @@ If the user wants these entries embedded in Canvas:
 ## Practical Notes
 
 - `client.externalMedia` is a plugin proxy; the service call is `client.externalMedia.externalMedia.add(...)`.
-- Kaltura may return a Kaltura playback URL as `dataUrl` when reading the entry back. That is expected after creation.
+- For YouTube-backed entries, the validated creation path is `referenceId=<youtube_id>` plus `externalSourceType=YOUTUBE`.
+- Treat the watch URL as input for deriving the YouTube ID, not as the field written to the Kaltura entry.
 - Tenant capability matters: if `ExternalMedia` or YouTube support is disabled in the account, the SDK surface may exist but the write call can still fail.

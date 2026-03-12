@@ -180,12 +180,12 @@ SDK baseline: `KalturaApiClient==22.13.1`
 - Required fields:
   - `name`
   - `mediaType=KalturaMediaType.VIDEO`
-  - `sourceType=KalturaSourceType.URL`
   - `externalSourceType=KalturaExternalMediaSourceType.YOUTUBE`
-  - `dataUrl=<youtube watch url>`
+  - `referenceId=<youtube_id>`
 - Notes:
   - In the Python SDK, the service call path is `client.externalMedia.externalMedia.add(...)`.
-  - This is the correct workflow for YouTube-backed entries.
+  - In the validated tenant workflow, the API-doc shape with `referenceId=<youtube_id>` produced playable entries.
+  - Do not use `sourceType=KalturaSourceType.URL` plus `dataUrl=<youtube watch url>` for this path.
   - Do not use `media.addFromUrl(...)` for YouTube watch pages.
 - Sources:
   - https://developer.kaltura.com/api-docs/service/externalmedia_externalmedia/action/add

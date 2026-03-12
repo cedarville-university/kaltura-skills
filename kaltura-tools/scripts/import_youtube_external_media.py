@@ -36,7 +36,6 @@ from KalturaClient.Plugins.Core import (
     KalturaMediaEntryFilter,
     KalturaMediaType,
     KalturaSessionType,
-    KalturaSourceType,
 )
 from KalturaClient.Plugins.ExternalMedia import (
     KalturaExternalMediaEntry,
@@ -117,9 +116,10 @@ def normalize_row(raw: dict[str, str], default_tags: str) -> dict[str, str]:
         raise ValueError(f"Missing youtube_url in row: {raw}")
 
     youtube_id = raw.get("youtube_id", "").strip() or youtube_id_from_url(youtube_url) or ""
-    reference_id = raw.get("reference_id", "").strip() or (
-        f"youtube-{youtube_id}" if youtube_id else ""
-    )
+    if not youtube_id:
+        raise ValueError(f"Could not derive youtube_id from row: {raw}")
+
+    reference_id = raw.get("reference_id", "").strip() or youtube_id
     tags = raw.get("tags", "").strip() or default_tags
     module = raw.get("module", "").strip()
     description = raw.get("description", "").strip()
@@ -141,18 +141,27 @@ def normalize_row(raw: dict[str, str], default_tags: str) -> dict[str, str]:
     }
 
 
-def fetch_category_names(client: KalturaClient, category_id: int | None) -> dict[str, str]:
+def fetch_category_entries(
+    client: KalturaClient, category_id: int | None
+) -> tuple[dict[str, str], dict[str, str]]:
     if not category_id:
-        return {}
+        return {}, {}
     media_filter = KalturaMediaEntryFilter()
     media_filter.categoriesIdsMatchOr = str(category_id)
     pager = KalturaFilterPager(pageSize=500, pageIndex=1)
     response = client.media.list(media_filter, pager)
-    return {
+    objects = list(getattr(response, "objects", []) or [])
+    by_reference_id = {
+        getattr(item, "referenceId", ""): getattr(item, "id", "")
+        for item in objects
+        if getattr(item, "referenceId", "")
+    }
+    by_name = {
         getattr(item, "name", ""): getattr(item, "id", "")
-        for item in (getattr(response, "objects", []) or [])
+        for item in objects
         if getattr(item, "name", "")
     }
+    return by_reference_id, by_name
 
 
 def create_entry(
@@ -160,16 +169,13 @@ def create_entry(
     row: dict[str, str],
     category_id: int | None,
 ) -> dict[str, str]:
-    entry = KalturaExternalMediaEntry(
-        name=row["video_title"],
-        description=row["description"],
-        mediaType=KalturaMediaType.VIDEO,
-        sourceType=KalturaSourceType.URL,
-        externalSourceType=KalturaExternalMediaSourceType.YOUTUBE,
-        dataUrl=row["youtube_url"],
-        referenceId=row["reference_id"] or None,
-        tags=row["tags"] or None,
-    )
+    entry = KalturaExternalMediaEntry()
+    entry.name = row["video_title"]
+    entry.description = row["description"]
+    entry.mediaType = KalturaMediaType.VIDEO
+    entry.externalSourceType = KalturaExternalMediaSourceType.YOUTUBE
+    entry.referenceId = row["reference_id"]
+    entry.tags = row["tags"] or None
     created = client.externalMedia.externalMedia.add(entry)
     if category_id:
         client.categoryEntry.add(
@@ -238,10 +244,25 @@ def main() -> int:
         return 0
 
     client = build_client()
-    existing_by_name = fetch_category_names(client, args.category_id)
+    existing_by_reference_id, existing_by_name = fetch_category_entries(
+        client, args.category_id
+    )
 
     results: list[dict[str, str]] = []
     for row in rows:
+        existing_id = existing_by_reference_id.get(row["reference_id"])
+        if existing_id:
+            results.append(
+                {
+                    **row,
+                    "kaltura_entry_id": existing_id,
+                    "status": "existing",
+                    "category_id": args.category_id or "",
+                    "notes": "Entry with same reference_id already present in target category.",
+                }
+            )
+            continue
+
         existing_id = existing_by_name.get(row["video_title"])
         if existing_id:
             results.append(
@@ -258,6 +279,7 @@ def main() -> int:
         try:
             created = create_entry(client, row=row, category_id=args.category_id)
             results.append(created)
+            existing_by_reference_id[row["reference_id"]] = created["kaltura_entry_id"]
             existing_by_name[row["video_title"]] = created["kaltura_entry_id"]
         except Exception as exc:  # pragma: no cover - network/API dependent
             results.append(
